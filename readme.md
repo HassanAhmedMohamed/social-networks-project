@@ -1,4 +1,4 @@
-# Social Networks Analysis & Machine Learning
+# Social Networks Analysis 
 
 ## Project Overview
 
