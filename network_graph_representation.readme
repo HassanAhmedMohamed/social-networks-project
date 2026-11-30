@@ -1,0 +1,27 @@
+### Graph Representation and Visualization
+
+The email communication dataset was represented as a directed graph using the NetworkX library. Each node represents an individual, while each directed edge represents an email sent from one individual to another.
+
+Three graph representations were generated:
+
+**1. Edge List**
+
+The edge list stores the connections as pairs of source and target nodes. It provides a simple representation of all communication relationships in the network.
+
+**2. Adjacency List**
+
+The adjacency list stores the outgoing neighbors of each node. It provides an efficient way to identify the nodes directly connected to a particular individual.
+
+**3. Adjacency Matrix**
+
+The adjacency matrix is a square matrix in which rows and columns represent nodes. A value of 1 indicates an existing directed connection, while 0 indicates the absence of a connection.
+
+**Graph Type and Properties**
+
+The dataset is represented as a simple directed and unweighted graph. It is directed because email communication has a sender and a receiver. Duplicate edges and self-loops were removed during preprocessing.
+
+The graph density, degree distribution, and connected components provide additional information about the structure and connectivity of the communication network.
+
+**Network Visualization**
+
+The network was visualized using NetworkX and Matplotlib with a spring layout. Nodes represent individuals, and edges represent email communication. The visualization helps illustrate the overall structure of the network, showing clusters of connected individuals and the distribution of communication relationships.
