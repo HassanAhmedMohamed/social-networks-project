@@ -62,17 +62,38 @@ social-networks-project/
 │   └── processed/
 │       ├── adjacency_list.json
 │       ├── adjacency_matrix.csv
+│       ├── components.csv
+│       ├── connectivity_summary.csv
 │       ├── cytoscape_edges.csv
+│       ├── degree_distribution.csv
+│       ├── degree_table.csv
 │       ├── edges.csv
 │       ├── email_network.png
+│       ├── node_network_features.csv
 │       └── nodes.csv
 │
+├── figures/
+│   └── degree_connectivity/
+│       ├── 01_degree_distribution.png
+│       ├── 02_top_hubs.png
+│       ├── 03_in_vs_out_degree.png
+│       ├── 04_component_sizes.png
+│       └── 05_network_components.png
+│
 ├── notebooks/
-│   └── data_preprocessing.ipynb
+│   ├── data_preprocessing.ipynb
+│   ├── sna_analysis.ipynb
+│   └── 03_degree_connectivity.ipynb
+│
+├── src/
+│   ├── __init__.py
+│   └── degree_connectivity.py
 │
 ├── project/
 │   └── Project Introduction to Social Networks.pdf
 │
+├── degree_connectivity.readme
+├── requirements.txt
 └── readme.md
 ```
 
@@ -88,6 +109,11 @@ social-networks-project/
 | [`adjacency_list.json`](data/processed/adjacency_list.json) | Directed outgoing-neighbor adjacency list representation |
 | [`adjacency_matrix.csv`](data/processed/adjacency_matrix.csv) | Square binary adjacency matrix representation |
 | [`email_network.png`](data/processed/email_network.png) | NetworkX / Matplotlib spring-layout visualization |
+| [`degree_table.csv`](data/processed/degree_table.csv) | Per-node in-, out-, and total degree (Person 3) |
+| [`degree_distribution.csv`](data/processed/degree_distribution.csv) | Counts and probabilities for in-, out-, and total degree (Person 3) |
+| [`components.csv`](data/processed/components.csv) | Per-node WCC/SCC membership and sizes (Person 3) |
+| [`connectivity_summary.csv`](data/processed/connectivity_summary.csv) | Giant-component sizes and path metrics (Person 3) |
+| [`node_network_features.csv`](data/processed/node_network_features.csv) | ML-ready network features for all 1,005 nodes (Person 3) |
 
 ---
 
@@ -273,9 +299,101 @@ Both scatter plots show a **positive, super-linear (convex)** relationship: low-
 
 ---
 
+## Person 3 – Degree & Connectivity Analysis (NetworkX)
+
+This section is the primary **reproducible NetworkX analysis** for Person 3's tasks. Person 2's Cytoscape Analyzer results above remain the supporting screenshots. Full definitions and tables are in [`degree_connectivity.readme`](degree_connectivity.readme); the executed notebook is [`notebooks/03_degree_connectivity.ipynb`](notebooks/03_degree_connectivity.ipynb).
+
+### Scope and validation
+
+- **Primary dataset:** all **1,005 nodes** and **24,929 edges**, including the 19 isolated nodes.
+- **Cytoscape reconciliation scope:** the **986 active nodes** with at least one edge.
+- The saved adjacency matrix has shape `(1005, 1005)`, and its row sums equal each node's out-degree.
+- The `in_degree` / `out_degree` columns in `nodes.csv` match the values recomputed from `edges.csv`.
+- Reusable helper module: [`src/degree_connectivity.py`](src/degree_connectivity.py).
+
+### Degree results
+
+| Metric | In-degree | Out-degree | Total degree |
+|---|---:|---:|---:|
+| Maximum | 211 | 333 | 544 |
+| Mean (1,005 nodes) | 24.805 | 24.805 | 49.610 |
+| Median | 17 | 14 | 31 |
+| Standard deviation | 27.784 | 33.140 | 59.779 |
+| Sum | 24,929 | 24,929 | 49,858 |
+
+**Average degree.** For a directed graph, average in-degree = average out-degree = `E/N`, and average total degree = `2E/N`:
+
+| Scope | Nodes | Edges | Average in/out | Average total |
+|---|---:|---:|---:|---:|
+| Full graph | 1,005 | 24,929 | 24.805 | 49.610 |
+| Active subgraph | 986 | 24,929 | 25.283 | 50.566 |
+
+The difference is only the denominator: the active subgraph excludes the 19 isolates.
+
+**Top hubs.** Node 160 (Department 36) has total degree 544 (211 in, 333 out). Department 36 contains 22 nodes but supplies the top six hubs by total degree.
+
+### Degree distribution
+
+The distributions are strongly right-skewed: most nodes have low degree, while a small number of hubs account for a large share of all edges. Counts and probabilities for in-, out-, and total degree are in [`degree_distribution.csv`](data/processed/degree_distribution.csv).
+
+**Figure:** [`01_degree_distribution.png`](figures/degree_connectivity/01_degree_distribution.png) — linear in/out/total histograms.
+
+### Special graph properties
+
+The graph is directed, unweighted, simple, sparse (density **0.024706**), non-regular, non-complete, non-bipartite, not a tree, not a DAG, and non-planar. Reciprocity is **0.7112**, and average directed local clustering is **0.3657**.
+
+### Components and connectivity
+
+| Metric | Full graph (1,005 nodes) | Active subgraph (986 nodes) |
+|---|---:|---:|
+| Weakly connected components | 20 | 1 |
+| Largest WCC | 986 (98.11%) | 986 (100%) |
+| Strongly connected components | 203 | 184 |
+| Largest SCC | 803 (79.90%) | 803 (81.44%) |
+| Isolated nodes | 19 | 0 |
+| Largest SCC: average path / diameter | 2.547 / 6 | 2.547 / 6 |
+| Largest WCC (undirected): average path / diameter | 2.587 / 7 | 2.587 / 7 |
+
+The full graph is weakly disconnected only because of the 19 isolates. The active graph is weakly connected but not strongly connected.
+
+### Cytoscape reconciliation
+
+- Cytoscape and NetworkX agree **exactly** on in-, out-, and total degree for all **986 active nodes**.
+- The apparent average-degree difference is explained by the denominator: 986 active nodes versus 1,005 total nodes.
+- Cytoscape's characteristic path length **2.653** and diameter **7** use directed reachable pairs; the largest-SCC values are 2.547 / 6, and the undirected largest-WCC values are 2.587 / 7.
+- Cytoscape's mean directed clustering is **0.3522**. NetworkX's mean directed clustering is **0.3727** on the **986 active nodes** (and **0.3657** across all **1,005 nodes**). The small difference comes from the two tools using slightly different directed clustering formulas.
+
+### ML feature export
+
+[`node_network_features.csv`](data/processed/node_network_features.csv) contains **1,005 rows** and **9 columns**:
+
+`node_id, department, in_degree, out_degree, total_degree, wcc_size, scc_size, is_isolated, clustering_coefficient`
+
+The graph-only helper is `compute_degree_features(G)`. For link prediction, call it on `G_train` **before** adding test edges to avoid leakage.
+
+### Figures
+
+![Degree distribution](figures/degree_connectivity/01_degree_distribution.png)
+
+*Figure 1: Linear in-, out-, and total-degree histograms for all 1,005 nodes.*
+
+| <img src="figures/degree_connectivity/02_top_hubs.png" alt="Top 15 hubs by total degree" width="100%"> | <img src="figures/degree_connectivity/03_in_vs_out_degree.png" alt="In-degree vs out-degree scatter" width="100%"> |
+|:--:|:--:|
+| *Figure 2: Top 15 nodes by total degree, split into in- and out-degree.* | *Figure 3: In-degree vs out-degree scatter with the top hubs labelled.* |
+
+![Component sizes](figures/degree_connectivity/04_component_sizes.png)
+
+*Figure 4: WCC and SCC size distributions.*
+
+![Network components](figures/degree_connectivity/05_network_components.png)
+
+*Figure 5: Giant WCC plus the 19 isolated nodes on an outer ring.*
+
+---
+
 ## Current Progress
 
-### Completed
+### Completed — shared / Person 2 (Cytoscape)
 
 - [x] Dataset selection and download.
 - [x] Understanding the dataset structure, node labels, directionality, and edge type.
@@ -283,8 +401,21 @@ Both scatter plots show a **positive, super-linear (convex)** relationship: low-
 - [x] Identifying isolated nodes (`19` preserved in `nodes.csv`).
 - [x] Directed graph construction and export of Edge List, Adjacency List, and Adjacency Matrix.
 - [x] NetworkX and Cytoscape visualizations.
-- [x] Degree distribution analysis (Indegree & Outdegree histograms) and connectivity analysis (density, clustering, path length, diameter, reciprocity).
+- [x] Cytoscape degree histograms and connectivity screenshots (density, clustering, path length, diameter, reciprocity, connected components).
 - [x] Centrality measures in Cytoscape (Indegree, Outdegree, Total Degree, Betweenness Centrality, Closeness Centrality, Stress).
+
+### Completed — Person 3 (reproducible NetworkX analysis)
+
+- [x] Degree table with in-, out-, and total degree for all 1,005 nodes, plus top hubs.
+- [x] Average degree for the full graph and the 986-node active subgraph, with denominators stated.
+- [x] Degree distribution: linear histograms and per-degree counts/probabilities.
+- [x] Special graph properties checklist: directed, unweighted, simple, sparse, regular, complete, bipartite, tree, DAG, planar, density, reciprocity, directed clustering.
+- [x] WCC/SCC components, giant-component fractions, and the 19 isolates.
+- [x] Connectivity: largest-SCC and undirected-largest-WCC average path length and diameter.
+- [x] Five report-ready figures under `figures/degree_connectivity/`.
+- [x] Cytoscape vs NetworkX reconciliation table (1,005 vs 986 scopes).
+- [x] ML feature export (`node_network_features.csv`) with degree, component, and directed clustering features.
+- [x] Reusable `src/degree_connectivity.py` helper with a link-prediction leakage warning.
 
 ### Remaining Work
 
